@@ -1,0 +1,57 @@
+# ─────────────────────────────────────────────
+#  JARVIS – Fully Local AI Voice Assistant
+#  Requirements
+# ─────────────────────────────────────────────
+
+# AI / LLM
+ollama>=0.1.9
+
+# Speech Recognition
+openai-whisper>=20231117
+faster-whisper>=1.0.0      # optional faster backend
+
+# Wake Word (fully free / offline)
+openwakeword>=0.6.0
+
+# Audio I/O
+sounddevice>=0.4.6
+soundfile>=0.12.1
+pyaudio>=0.2.14
+numpy>=1.24.0
+
+# Text-to-Speech
+pyttsx3>=2.90
+edge-tts>=6.1.9            # optional: internet-quality TTS
+
+# Memory / Vector DB
+chromadb>=0.4.22
+sentence-transformers>=2.7.0
+
+# PC Control
+pyautogui>=0.9.54
+pygetwindow>=0.0.9          # window focus for automation (pip install pygetwindow)
+keyboard>=0.13.5
+psutil>=5.9.8
+pyperclip>=1.8.2            # clipboard plugin
+Pillow>=10.0.0              # screenshot encoding (vision system)
+opencv-python>=4.9.0        # optional: template matching (vision system)
+
+# HTTP / Web
+requests>=2.31.0
+
+# Environment / Config
+python-dotenv>=1.0.0
+
+# Terminal UI
+rich>=13.7.0
+colorama>=0.4.6
+
+# GUI Dashboard
+PyQt5>=5.15.9
+
+# Testing
+pytest>=7.4.0
+pytest-mock>=3.12.0
+
+# Optional advanced TTS
+# coqui-tts>=0.22.0

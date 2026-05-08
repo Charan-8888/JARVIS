@@ -1,0 +1,70 @@
+# .gitignore for JARVIS
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Environment / secrets
+.env
+
+# Logs
+logs/
+*.log
+
+# Data / models
+data/
+models/
+lora/
+*.bin
+*.gguf
+*.safetensors
+*.pt
+*.pth
+
+# Dataset training outputs
+dataset/*.jsonl
+dataset/*.json
+
+# Whisper model cache
+~/.cache/whisper/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Test artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+
+# PyQt compiled resources
+*.pyc
+
+# Temporary files
+*.tmp
+*.bak
+
+# JARVIS specific
+implementation_plan.md
+New
+
+# Training
+training/__pycache__/
