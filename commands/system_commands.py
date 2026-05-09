@@ -26,7 +26,8 @@ from typing import Optional
 import psutil
 import pyautogui
 
-from utils.helpers import logger, confirm_dangerous
+from utils.helpers import logger
+from core.permissions import request_permission, RiskLevel
 
 
 # ── 1. Static well-known aliases ─────────────────────────
@@ -295,7 +296,15 @@ def _launch_app(name: str) -> tuple[bool, str]:
 # ── Public command functions ──────────────────────────────
 
 def open_application(app_name: str) -> str:
-    """Open an application by name using multi-strategy lookup."""
+    """Open an application by name using multi-strategy lookup (requires permission)."""
+    if not request_permission(
+        f"Open application: {app_name}",
+        RiskLevel.LOW,
+        category="system",
+        always_allow_key=f"system::open_app::{app_name.lower().strip()}",
+    ):
+        return f"Cancelled — opening '{app_name}' not approved."
+
     success, message = _launch_app(app_name.strip())
     if success:
         logger.info(f"[SysCmd] Opened: {app_name}")
@@ -305,7 +314,15 @@ def open_application(app_name: str) -> str:
 
 
 def close_application(app_name: str) -> str:
-    """Terminate a running process by name."""
+    """Terminate a running process by name (requires MEDIUM permission)."""
+    if not request_permission(
+        f"Force-close application: {app_name}",
+        RiskLevel.MEDIUM,
+        category="system",
+        always_allow_key=f"system::close_app::{app_name.lower().strip()}",
+    ):
+        return f"Cancelled — closing '{app_name}' not approved."
+
     target = _APP_ALIASES.get(app_name.lower(), app_name).lower()
     killed = []
     for proc in psutil.process_iter(["name", "pid"]):
@@ -323,8 +340,12 @@ def close_application(app_name: str) -> str:
 
 
 def shutdown_pc() -> str:
-    """Shutdown the computer after confirmation."""
-    if not confirm_dangerous("Shutdown this PC"):
+    """Shutdown the computer — CRITICAL permission, always prompts."""
+    if not request_permission(
+        "SHUTDOWN this PC (no undo — all unsaved work will be lost)",
+        RiskLevel.CRITICAL,
+        category="system",
+    ):
         return "Shutdown cancelled."
     logger.warning("[SysCmd] Shutting down.")
     os.system("shutdown /s /t 5")
@@ -332,8 +353,12 @@ def shutdown_pc() -> str:
 
 
 def restart_pc() -> str:
-    """Restart the computer after confirmation."""
-    if not confirm_dangerous("Restart this PC"):
+    """Restart the computer — CRITICAL permission, always prompts."""
+    if not request_permission(
+        "RESTART this PC (no undo — all unsaved work will be lost)",
+        RiskLevel.CRITICAL,
+        category="system",
+    ):
         return "Restart cancelled."
     logger.warning("[SysCmd] Restarting.")
     os.system("shutdown /r /t 5")
@@ -341,8 +366,12 @@ def restart_pc() -> str:
 
 
 def sleep_pc() -> str:
-    """Put PC to sleep."""
-    if not confirm_dangerous("Put this PC to sleep"):
+    """Put PC to sleep — CRITICAL permission, always prompts."""
+    if not request_permission(
+        "Put this PC to SLEEP (saves state, but closes network connections)",
+        RiskLevel.CRITICAL,
+        category="system",
+    ):
         return "Sleep cancelled."
     os.system("rundll32.exe powrprof.dll,SetSuspendState 0,1,0")
     return "Going to sleep."

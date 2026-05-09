@@ -53,6 +53,9 @@ LOG_DIR: Path = BASE_DIR / os.getenv("LOG_DIR", "logs")
 # ── Security ──────────────────────────────────────────────
 CONFIRM_DANGEROUS: bool = _bool(os.getenv("CONFIRM_DANGEROUS"), True)
 
+# PERMISSION_MODE: normal | strict | relaxed | off
+PERMISSION_MODE: str = os.getenv("PERMISSION_MODE", "normal").lower()
+
 # ── Paths ─────────────────────────────────────────────────
 MODELS_DIR: Path = BASE_DIR / "models"
 DATA_DIR: Path = BASE_DIR / "data"

@@ -18,6 +18,7 @@ from typing import Optional
 import pyautogui
 
 from utils.helpers import logger
+from core.permissions import request_permission, RiskLevel
 
 # ── Safety ────────────────────────────────────────────────
 pyautogui.FAILSAFE = True
@@ -177,8 +178,15 @@ def _type_multiline(text: str) -> None:
 
 
 def type_text(text: str) -> str:
+    """Type text into active window. Requires HIGH permission (always prompts)."""
     if not text:
         return "No text to type."
+    if not request_permission(
+        f"Type text into active window: \"{text[:60]}{'...' if len(text)>60 else ''}\"",
+        RiskLevel.HIGH,
+        category="automation",
+    ):
+        return "Cancelled — type text not approved."
     try:
         _type_multiline(text)
         return f"Typed: {text[:60]}{'…' if len(text) > 60 else ''}"
@@ -196,10 +204,18 @@ def press_key(key: str) -> str:
 
 
 def hotkey_combo(keys: list[str]) -> str:
-    """Press a hotkey combination e.g. ['ctrl','alt','t']."""
+    """Press a hotkey combination. Requires MEDIUM permission."""
+    combo_str = " + ".join(keys)
+    if not request_permission(
+        f"Press hotkey: {combo_str}",
+        RiskLevel.MEDIUM,
+        category="automation",
+        always_allow_key=f"automation::hotkey::{combo_str.lower()}",
+    ):
+        return f"Cancelled — hotkey '{combo_str}' not approved."
     try:
         pyautogui.hotkey(*[k.lower().strip() for k in keys])
-        return f"Pressed {' + '.join(keys)}."
+        return f"Pressed {combo_str}."
     except pyautogui.FailSafeException:
         return "Aborted — fail-safe triggered."
     except Exception as e:
@@ -323,7 +339,7 @@ _ACTION_ALIASES: dict[str, str] = {
 
 
 def execute_keyboard_action(action: str) -> str:
-    """Execute a whitelisted keyboard shortcut by name."""
+    """Execute a whitelisted keyboard shortcut by name. Requires MEDIUM permission."""
     if not action.strip():
         return "No action specified."
 
@@ -344,6 +360,15 @@ def execute_keyboard_action(action: str) -> str:
         )
 
     combo, desc = _KEYBOARD_ACTIONS[resolved]
+
+    if not request_permission(
+        f"Keyboard action: {resolved} ({' + '.join(combo)})",
+        RiskLevel.MEDIUM,
+        category="automation",
+        always_allow_key=f"automation::keyboard::{resolved}",
+    ):
+        return f"Cancelled — keyboard action '{action}' not approved."
+
     logger.info(f"[Automation] Key action: {resolved} → {combo}")
     try:
         pyautogui.press(combo[0]) if len(combo) == 1 else pyautogui.hotkey(*combo)

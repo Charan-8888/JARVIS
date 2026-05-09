@@ -43,6 +43,9 @@ def process_input(
     from commands import file_commands as file_cmd
     from plugins import dispatch as plugin_dispatch
     from config.settings import LORA_MODE, LORA_PATH, LORA_BASE_MODEL, LORA_4BIT
+    from core.permissions import list_always_allow, clear_always_allow, get_audit_log
+    from brain.goal_engine import process_goal
+    from core.contact_manager import parse_contact_command
 
     # ── LoRA routing (when enabled in .env) ─────────────────
     if LORA_MODE in ("hybrid", "standalone") and LORA_PATH:
@@ -79,6 +82,21 @@ def process_input(
                 return result.text
 
             # HYBRID + no command → fall through to Ollama chat below
+
+    # ── ⚡ Goal Intelligence Engine (GIE) — FIRST priority ──
+    # Understands high-level natural language goals:
+    # "message John I'll be late" → opens WhatsApp, finds John, sends message
+    # "play Blinding Lights" → opens Spotify, searches and plays
+    # "navigate to airport" → opens Google Maps with directions
+    # Runs BEFORE LoRA / plugins so natural language wins.
+    goal_response = process_goal(text, ai=ai)
+    if goal_response is not None:
+        return goal_response
+
+    # ── Contact management (quick path) ───────────────────
+    contact_response = parse_contact_command(text)
+    if contact_response is not None:
+        return contact_response
 
     # ── Plugin system (highest priority) ────────────────────
     plugin_response = plugin_dispatch(text)
@@ -137,6 +155,16 @@ def process_input(
         from plugins import list_plugins
         entries = list_plugins()
         return ("Active plugins: " + ", ".join(e["name"] for e in entries) + ".") if entries else "No plugins loaded."
+
+    # ── Permission management ──────────────────────────────
+    import re as _re
+    _perm_text = text.lower().strip()
+    if _re.search(r"\b(list|show|what).{0,20}\b(always.allow|permission rules?)\b", _perm_text):
+        return list_always_allow()
+    if _re.search(r"\b(clear|reset|remove all).{0,20}\b(always.allow|permission rules?)\b", _perm_text):
+        return clear_always_allow()
+    if _re.search(r"\b(show|view|display|what).{0,20}\b(audit|permission).{0,20}\b(log|history)\b", _perm_text):
+        return get_audit_log(last_n=15)
 
     # ── Agent / autonomous mode ────────────────────────────
     if intent.type == "agent" or act == "run_agent":

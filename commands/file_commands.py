@@ -1,23 +1,20 @@
 """
-JARVIS – File Commands  (Fixed – Error 4)
+JARVIS – File Commands  (Permission-Gated)
 ==========================================
-Root cause of "path not shown / unclear success":
-    - Path objects displayed as Path('...') without .resolve() → relative
-    - No explicit "successfully" confirmation word in response
-    - No post-creation verification that the file actually exists
+All file operations that modify the filesystem require explicit user
+permission — mirroring how Antigravity asks before running commands.
 
-Fixes:
-    - Always call path.resolve() → guaranteed absolute path
-    - Response format: "File created successfully at: C:\\...\\file.txt"
-    - Verify existence after write; raise on failure so caller gets error
-    - Folder operations also confirm with full absolute path
+Read-only operations (list_directory) are SAFE and auto-approved.
+Create operations are LOW risk (prompt once, always-allow OK).
+Delete / move operations are HIGH risk (always prompt).
 """
 
 import shutil
 from pathlib import Path
 from typing import Optional
 
-from utils.helpers import logger, confirm_dangerous
+from utils.helpers import logger
+from core.permissions import request_permission, RiskLevel
 
 
 def _resolve(name: str, base: Optional[Path] = None) -> Path:
@@ -33,27 +30,33 @@ def _resolve(name: str, base: Optional[Path] = None) -> Path:
 
 def create_file(name: str, content: str = "") -> str:
     """
-    Create a file and return the full absolute path on success.
-    Response: "File created successfully at: C:\\Users\\...\\filename.txt"
+    Create a file. Requires LOW permission (always-allow supported).
+    Returns the full absolute path on success.
     """
-    path = _resolve(name)
+    path     = _resolve(name)
+    abs_path = path.resolve()
+
+    if not request_permission(
+        f"Create file: {abs_path}",
+        RiskLevel.LOW,
+        category="file",
+        always_allow_key="file::create_file",
+    ):
+        return f"Cancelled — file creation not approved."
+
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
 
-        # Verify it actually exists
         if not path.exists():
             return f"Something went wrong — '{name}' was not created. Check permissions."
 
-        abs_path = path.resolve()
         logger.info(f"[File] Created file: {abs_path}")
         return f"File created successfully at: {abs_path}"
 
     except PermissionError:
         logger.error(f"[File] Permission denied: {path}")
-        return (
-            f"Permission denied. Try a different location, or run JARVIS as administrator."
-        )
+        return "Permission denied. Try a different location, or run JARVIS as administrator."
     except Exception as exc:
         logger.error(f"[File] Create file error: {exc}")
         return f"Sorry, I couldn't create '{name}'. Reason: {exc}"
@@ -61,21 +64,28 @@ def create_file(name: str, content: str = "") -> str:
 
 def create_folder(name: str) -> str:
     """
-    Create a folder and return the full absolute path on success.
-    Response: "Folder created successfully at: C:\\Users\\...\\FolderName"
+    Create a folder. Requires LOW permission (always-allow supported).
+    Returns the full absolute path on success.
     """
-    path = _resolve(name)
+    path     = _resolve(name)
+    abs_path = path.resolve()
+
+    if path.exists():
+        return f"Folder already exists at: {abs_path}"
+
+    if not request_permission(
+        f"Create folder: {abs_path}",
+        RiskLevel.LOW,
+        category="file",
+        always_allow_key="file::create_folder",
+    ):
+        return "Cancelled — folder creation not approved."
+
     try:
-        if path.exists():
-            abs_path = path.resolve()
-            return f"Folder already exists at: {abs_path}"
-
         path.mkdir(parents=True, exist_ok=True)
-
         if not path.exists():
             return f"Something went wrong — '{name}' was not created. Check permissions."
 
-        abs_path = path.resolve()
         logger.info(f"[File] Created folder: {abs_path}")
         return f"Folder created successfully at: {abs_path}"
 
@@ -90,13 +100,22 @@ def create_folder(name: str) -> str:
 # ── Delete ────────────────────────────────────────────────
 
 def delete_file(name: str) -> str:
-    """Delete a file or folder after confirmation."""
+    """
+    Delete a file or folder. Requires HIGH permission (always prompts — no always-allow).
+    """
     path = _resolve(name)
     if not path.exists():
         return f"'{name}' does not exist on your Desktop. Try specifying the full path."
+
     abs_path = path.resolve()
-    if not confirm_dangerous(f"Delete '{abs_path}'"):
+
+    if not request_permission(
+        f"PERMANENTLY DELETE: {abs_path}",
+        RiskLevel.HIGH,
+        category="file",
+    ):
         return "Deletion cancelled."
+
     try:
         if path.is_dir():
             shutil.rmtree(path)
@@ -116,11 +135,19 @@ def delete_file(name: str) -> str:
 # ── Move / Rename ──────────────────────────────────────────
 
 def move_file(src: str, dst: str) -> str:
-    """Move or rename a file/folder."""
+    """Move or rename a file/folder. Requires HIGH permission."""
     src_path = _resolve(src)
     dst_path = _resolve(dst)
     if not src_path.exists():
         return f"Source '{src}' does not exist."
+
+    if not request_permission(
+        f"Move '{src_path.resolve()}' → '{dst_path.resolve()}'",
+        RiskLevel.HIGH,
+        category="file",
+    ):
+        return "Move cancelled."
+
     try:
         shutil.move(str(src_path), str(dst_path))
         abs_dst = dst_path.resolve()
@@ -134,7 +161,7 @@ def move_file(src: str, dst: str) -> str:
 # ── List ──────────────────────────────────────────────────
 
 def list_directory(path: str = "Desktop") -> str:
-    """List files in a directory. Defaults to the Desktop."""
+    """List files in a directory. SAFE — no permission needed."""
     if path.lower() in ("desktop", ""):
         dir_path = Path.home() / "Desktop"
     else:
@@ -144,7 +171,7 @@ def list_directory(path: str = "Desktop") -> str:
         return f"'{path}' is not a directory."
 
     abs_path = dir_path.resolve()
-    items = sorted(dir_path.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
+    items    = sorted(dir_path.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
     if not items:
         return f"The folder '{abs_path}' is empty."
 
